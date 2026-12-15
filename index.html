@@ -453,7 +453,7 @@ document.getElementById('bImp').onclick=()=>{const sh=sheet('Reprendre un travai
 document.getElementById('fImp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{loadWork(r.result);e.target.value='';};r.readAsText(f);};
 
 /* ---------- PDF : dessin sur canvas, A4 paysage ---------- */
-const PW=1123,PH=794,M=40,SC=2;
+const PW=1123,PH=794,M=40,SC=4;
 const FONT=(w,s)=>`${w} ${s}px Poppins, "Segoe UI", Arial, sans-serif`;
 const HAND=s=>`italic 700 ${s}px Lora, Georgia, serif`;
 let logoImg=null;
@@ -563,7 +563,7 @@ function buildPDF(pages){
   const kids=[];for(let i=0;i<n;i++)kids.push((3+i*3)+' 0 R');
   obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2,()=>push(`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`));
-  pages.forEach((c,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const jpg=b64bytes(c.toDataURL('image/jpeg',0.9));const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+  pages.forEach((c,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const jpg=b64bytes(c.toDataURL('image/jpeg',0.95));const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
     obj(pid,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
     obj(cid,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     obj(iid,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);push(jpg);push('\nendstream');});});
