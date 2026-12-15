@@ -482,42 +482,52 @@ function drawLines(ctx,lines,x,y,lh,color,font){ctx.font=font;ctx.fillStyle=colo
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});}
 function bullets(ctx,text,maxW){const out=[];String(text||'').split('\n').map(t=>t.trim()).filter(Boolean).forEach(par=>{wrap(ctx,par,maxW-14).forEach((l,i)=>out.push([i===0,l]));});return out;}
 async function personaPages(pages){
-  const p=S.persona;const pg=newPage(pages,'Cartographie de l\'expérience client','le persona');const ctx=pg.ctx;
+  const p=S.persona;const pg=newPage(pages,'Cartographie de l\'expérience client','le persona');
   const GREY='#F6F6F8',INK='#1D1A2B',MUT='#6b6680',LINE='#E3E1EA';
   const y0=130,BOT=PH-42,H=BOT-y0,LW=292,GAP=16;
-  // colonne identité
-  rr(ctx,M,y0,LW,H,14,GREY);
-  const img=await loadImg(p.photo||SIL);const D=124,cx=M+LW/2,cy=y0+22+D/2;
-  ctx.save();ctx.beginPath();ctx.arc(cx,cy,D/2,0,7);ctx.closePath();ctx.clip();if(img)ctx.drawImage(img,cx-D/2,cy-D/2,D,D);ctx.restore();
-  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(cx,cy,D/2,0,7);ctx.stroke();
-  let y=cy+D/2+34;ctx.textAlign='center';
-  ctx.font=FONT(800,21);ctx.fillStyle=INK;ctx.fillText(p.prenom||'Prénom',cx,y);y+=20;
-  if(p.age){ctx.font=FONT(600,12.5);ctx.fillStyle=MUT;ctx.fillText(p.age,cx,y);y+=20;}
-  ctx.font=FONT(400,12);wrap(ctx,p.situation,LW-40).forEach(l=>{ctx.fillStyle=INK;ctx.fillText(l,cx,y);y+=17;});
-  if(p.phrase){y+=8;ctx.font=HAND(13.5);ctx.fillStyle='#4a4560';wrap(ctx,p.phrase,LW-44).forEach(l=>{ctx.fillText(l,cx,y);y+=19;});}
-  ctx.textAlign='left';
-  const tagBlock=(title,sel,autre,det)=>{const items=[...sel,...(autre&&autre.trim()?[autre.trim()]:[])];if(!items.length&&!(det&&det.trim()))return;
-    y+=12;ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(M+20,y);ctx.lineTo(M+LW-20,y);ctx.stroke();y+=22;
-    ctx.font=FONT(700,12);ctx.fillStyle=INK;ctx.fillText(title,M+20,y);y+=10;
-    let x=M+20;ctx.font=FONT(500,12);items.forEach(t=>{const w=ctx.measureText(t).width+20;if(x+w>M+LW-20){x=M+20;y+=28;}ctx.fillStyle='#fff';rr(ctx,x,y,w,23,12,'#fff');ctx.strokeStyle='#D9D6E2';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle=INK;ctx.fillText(t,x+10,y+16);x+=w+6;});
-    if(items.length)y+=23;
-    if(det&&det.trim()){y+=18;ctx.font=FONT(400,12);ctx.fillStyle=MUT;wrap(ctx,det,LW-40).forEach(l=>{ctx.fillText(l,M+20,y);y+=17;});y-=17;}
-    y+=6;};
-  tagBlock('Réseaux sociaux',p.reseaux||[],p.reseauxAutre,p.reseauxDet);
-  tagBlock('Modes de communication',p.comm||[],p.commAutre,p.commDet);
-  // cartes
+  const img=await loadImg(p.photo||SIL);
   const X0=M+LW+GAP,RW=PW-M-X0,cw=(RW-GAP)/2;
-  let F=12.5,LH=18,cards,cols;
-  for(const opt of [[12.5,18],[12,17]]){[F,LH]=opt;ctx.font=FONT(400,F);
-    cards=PFIELDS.map(f=>{const bl=bullets(ctx,p[f.k],cw-32);return {f,bl,h:44+Math.max(1,bl.length)*LH+10};});
-    cols=[[],[]];const ch=[0,0];cards.forEach(c=>{const k=ch[0]<=ch[1]?0:1;cols[k].push(c);ch[k]+=c.h+GAP;});
-    if(Math.max(...ch)-GAP<=H)break;}
-  cols.forEach((col,k)=>{const used=col.reduce((s,c)=>s+c.h,0)+GAP*(col.length-1);const extra=Math.max(0,(H-used)/col.length);let yy=y0;const x=X0+k*(cw+GAP);
-    col.forEach(c=>{const h=c.h+extra;rr(ctx,x,yy,cw,h,12,GREY);ctx.font=FONT(700,13.5);ctx.fillStyle=INK;ctx.fillText(c.f.n,x+16,yy+28);
-      ctx.fillStyle='#4B00EB';ctx.fillRect(x+16,yy+36,22,2.5);
-      let ly=yy+58;ctx.font=FONT(400,F);if(!c.bl.length){ctx.fillStyle=MUT;ctx.fillText('—',x+16,ly);}
-      c.bl.forEach(([first,l])=>{if(first){ctx.fillStyle=MUT;ctx.beginPath();ctx.arc(x+19,ly-4,2.2,0,7);ctx.fill();}ctx.fillStyle=INK;ctx.fillText(l,x+30,ly);ly+=LH;});
-      yy+=h+GAP;});});
+  // dessine (ou mesure si draw=false) avec un facteur d'échelle k ; renvoie la hauteur utilisée à gauche et les colonnes de droite
+  function lay(ctx,k,draw){
+    const f=v=>v*k;
+    if(draw)rr(ctx,M,y0,LW,H,14,GREY);
+    const D=f(124),cx=M+LW/2,cy=y0+f(22)+D/2;
+    if(draw){ctx.save();ctx.beginPath();ctx.arc(cx,cy,D/2,0,7);ctx.closePath();ctx.clip();if(img)ctx.drawImage(img,cx-D/2,cy-D/2,D,D);ctx.restore();
+      ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(cx,cy,D/2,0,7);ctx.stroke();}
+    let y=cy+D/2+f(34);ctx.textAlign='center';
+    ctx.font=FONT(800,f(21));if(draw){ctx.fillStyle=INK;ctx.fillText(p.prenom||'Prénom',cx,y);}y+=f(20);
+    if(p.age){ctx.font=FONT(600,f(12.5));if(draw){ctx.fillStyle=MUT;ctx.fillText(p.age,cx,y);}y+=f(20);}
+    ctx.font=FONT(400,f(12));wrap(ctx,p.situation,LW-40).forEach(l=>{if(draw){ctx.fillStyle=INK;ctx.fillText(l,cx,y);}y+=f(17);});
+    if(p.phrase){y+=f(8);ctx.font=HAND(f(13.5));ctx.fillStyle='#4a4560';wrap(ctx,p.phrase,LW-44).forEach(l=>{if(draw)ctx.fillText(l,cx,y);y+=f(19);});}
+    ctx.textAlign='left';
+    const tagBlock=(title,sel,autre,det)=>{const items=[...sel,...(autre&&autre.trim()?[autre.trim()]:[])];if(!items.length&&!(det&&det.trim()))return;
+      y+=f(12);if(draw){ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(M+20,y);ctx.lineTo(M+LW-20,y);ctx.stroke();}y+=f(22);
+      ctx.font=FONT(700,f(12));if(draw){ctx.fillStyle=INK;ctx.fillText(title,M+20,y);}y+=f(10);
+      let x=M+20;ctx.font=FONT(500,f(12));const th=f(23);items.forEach(t=>{const w=ctx.measureText(t).width+f(20);if(x+w>M+LW-20){x=M+20;y+=th+f(5);}if(draw){rr(ctx,x,y,w,th,th/2,'#fff');ctx.strokeStyle='#D9D6E2';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle=INK;ctx.fillText(t,x+f(10),y+th*0.7);}x+=w+6;});
+      if(items.length)y+=th;
+      if(det&&det.trim()){y+=f(18);ctx.font=FONT(400,f(12));ctx.fillStyle=MUT;wrap(ctx,det,LW-40).forEach(l=>{if(draw)ctx.fillText(l,M+20,y);y+=f(17);});y-=f(17);}
+      y+=f(6);};
+    tagBlock('Réseaux sociaux',p.reseaux||[],p.reseauxAutre,p.reseauxDet);
+    tagBlock('Modes de communication',p.comm||[],p.commAutre,p.commDet);
+    const leftH=y+f(16)-y0;
+    // cartes
+    const F=f(12.5),LH=f(18),TH=f(44),TOPT=f(58);
+    ctx.font=FONT(400,F);
+    const cards=PFIELDS.map(fl=>{const bl=bullets(ctx,p[fl.k],cw-32);return {f:fl,bl,h:TH+Math.max(1,bl.length)*LH+f(10)};});
+    const cols=[[],[]];const ch=[0,0];cards.forEach(c=>{const kk=ch[0]<=ch[1]?0:1;cols[kk].push(c);ch[kk]+=c.h+GAP;});
+    const rightH=Math.max(...ch)-GAP;
+    if(draw)cols.forEach((col,kk)=>{const used=col.reduce((s,c)=>s+c.h,0)+GAP*(col.length-1);const extra=Math.max(0,(H-used)/col.length);let yy=y0;const x=X0+kk*(cw+GAP);
+      col.forEach(c=>{const h=c.h+extra;rr(ctx,x,yy,cw,h,12,GREY);ctx.font=FONT(700,f(13.5));ctx.fillStyle=INK;ctx.fillText(c.f.n,x+16,yy+f(28));
+        ctx.fillStyle='#4B00EB';ctx.fillRect(x+16,yy+f(36),22,2.5);
+        let ly=yy+TOPT;ctx.font=FONT(400,F);if(!c.bl.length){ctx.fillStyle=MUT;ctx.fillText('—',x+16,ly);}
+        c.bl.forEach(([first,l])=>{if(first){ctx.fillStyle=MUT;ctx.beginPath();ctx.arc(x+19,ly-4*k,2.2,0,7);ctx.fill();}ctx.fillStyle=INK;ctx.fillText(l,x+30,ly);ly+=LH;});
+        yy+=h+GAP;});});
+    return {leftH,rightH};
+  }
+  // cherche la plus grande échelle qui tient sur la page
+  const sc=document.createElement('canvas').getContext('2d');let k=1;
+  for(let t=1;t>=0.4;t-=0.025){const r=lay(sc,t,false);k=t;if(r.leftH<=H&&r.rightH<=H)break;}
+  lay(pg.ctx,k,true);
 }
 function mapPages(pages,type){
   const arr=S[type],n=arr.length;
